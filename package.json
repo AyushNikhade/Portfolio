@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:neon": "vite --mode neon",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
@@ -12,6 +13,8 @@
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
+    "@neon/config": "^1.14.17",
+    "@neon/env": "^2.1.20",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.6.1",
     "@react-three/rapier": "^2.2.0",
@@ -25,15 +28,18 @@
     "mermaid": "^11.15.0",
     "meshline": "^3.3.1",
     "motion": "^12.40.0",
+    "pg": "^8.23.1",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "three": "^0.184.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@eslint/js": "^10.0.1",
     "@testing-library/react": "^16.3.2",
     "@types/matter-js": "^0.20.2",
     "@types/node": "^24.12.3",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",

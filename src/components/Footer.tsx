@@ -1,60 +1,20 @@
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { Heart } from "lucide-react"
 
-export default function Footer() {
-  const [visitors, setVisitors] = useState(0)
-  const [likes, setLikes] = useState(0)
-  const [hasLiked, setHasLiked] = useState(false)
+import type { usePortfolioActivity } from "../hooks/usePortfolioActivity"
+
+export default function Footer({ activity }: { activity: ReturnType<typeof usePortfolioActivity> }) {
+  const { counts, approvalState, visitFailed } = activity
+  const hasLiked = counts?.approved
   const [plusOnes, setPlusOnes] = useState<{ id: number; x: number; y: number }[]>([])
-  const [isMobile, setIsMobile] = useState(false)
 
-  useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768)
-    }
-    checkMobile()
-    window.addEventListener("resize", checkMobile)
-    return () => window.removeEventListener("resize", checkMobile)
-  }, [])
-
-  useEffect(() => {
-    // 1. Handle Visitor Counter
-    // 1. Handle Visitor Counter
-    const storedVisitors = localStorage.getItem("ayush_portfolio_visitors_v2")
-    if (storedVisitors) {
-      const newVal = parseInt(storedVisitors, 10) + 1
-      setVisitors(newVal)
-      localStorage.setItem("ayush_portfolio_visitors_v2", newVal.toString())
-    } else {
-      setVisitors(1)
-      localStorage.setItem("ayush_portfolio_visitors_v2", "1")
-    }
-
-    // 2. Handle Likes Counter
-    const storedLikes = localStorage.getItem("ayush_portfolio_likes_v2")
-    if (storedLikes) {
-      setLikes(parseInt(storedLikes, 10))
-    } else {
-      localStorage.setItem("ayush_portfolio_likes_v2", "0")
-    }
-
-    // 3. Check if user already liked
-    const userLiked = localStorage.getItem("ayush_portfolio_has_liked_v2")
-    if (userLiked === "true") {
-      setHasLiked(true)
-    }
-  }, [])
-
-  const handleLike = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const newLikesCount = likes + 1
-    setLikes(newLikesCount)
-    localStorage.setItem("ayush_portfolio_likes_v2", newLikesCount.toString())
-
-    // Animate a floating +1
+  const handleLike = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    // Capture coordinates before awaiting the server.
     const rect = e.currentTarget.getBoundingClientRect()
     const x = e.clientX - rect.left
     const y = e.clientY - rect.top
 
+    if (!await activity.approve()) return
     const newId = Date.now()
     setPlusOnes((prev) => [...prev, { id: newId, x, y }])
 
@@ -62,27 +22,6 @@ export default function Footer() {
     setTimeout(() => {
       setPlusOnes((prev) => prev.filter((item) => item.id !== newId))
     }, 1000)
-
-    if (!hasLiked) {
-      setHasLiked(true)
-      localStorage.setItem("ayush_portfolio_has_liked_v2", "true")
-    }
-  }
-
-  // Helper to format numbers with correct ordinal suffixes (e.g. 1st, 2nd, 3rd, 1482nd)
-  const getOrdinalVisitor = (num: number) => {
-    const pr = new Intl.PluralRules("en-US", { type: "ordinal" })
-    const suffixes = {
-      zero: "th",
-      one: "st",
-      two: "nd",
-      few: "rd",
-      many: "th",
-      other: "th"
-    }
-    const rule = pr.select(num)
-    const suffix = suffixes[rule as keyof typeof suffixes] || "th"
-    return `${num.toLocaleString()}${suffix}`
   }
 
   return (
@@ -93,7 +32,7 @@ export default function Footer() {
         <div className="absolute top-0 right-0 h-full border-l border-[var(--pattern)]" />
       </div>
 
-      <div className="max-w-7xl mx-auto w-full px-8 md:px-20 relative z-10" style={{ paddingLeft: isMobile ? "18px" : "0px", paddingRight: isMobile ? "18px" : "0px" }}>
+      <div className="max-w-7xl mx-auto w-full px-[18px] md:px-0 relative z-10">
         {/* Footer 3-Grid Layout */}
         <div className="w-full flex md:grid md:grid-cols-3 border-t border-b md:border  border-[var(--pattern)] divide-x divide-[var(--pattern)] bg-transparent font-mono select-none overflow-x-auto snap-x snap-mandatory no-scrollbar">
 
@@ -119,12 +58,12 @@ export default function Footer() {
                 [ VISITOR INDEX ]
               </span>
               <span className="text-neutral-950 dark:text-neutral-50 text-xs font-semibold leading-relaxed mt-2 uppercase">
-                You are the {getOrdinalVisitor(visitors)} visitor to explore this space.
+                {counts ? `You are visitor #${counts.visitorId.toLocaleString()}.` : visitFailed ? "Visitor index unavailable." : "Checking visitor index…"}
               </span>
             </div>
             <div className="flex items-center gap-1.5 text-[9px] text-[#059669] dark:text-[#10b981] font-bold uppercase tracking-wider">
               <span className="w-1.5 h-1.5 rounded-full bg-[#059669] dark:bg-[#10b981] animate-pulse" />
-              ONLINE & RECORDED
+              {visitFailed ? <button onClick={activity.retry}>Retry visitor check</button> : counts ? `Recorded · ${counts.visitors.toLocaleString()} visitors` : "Connecting…"}
             </div>
           </div>
 
@@ -142,6 +81,8 @@ export default function Footer() {
             {/* Like Button */}
             <button
               onClick={handleLike}
+              disabled={!counts || hasLiked || approvalState === "saving"}
+              aria-pressed={!!hasLiked}
               className="relative overflow-hidden w-full py-3.5 px-4 mt-2 border border-[var(--pattern)] hover:border-neutral-950 dark:hover:border-white transition-all bg-transparent hover:bg-neutral-950/5 dark:hover:bg-white/5 cursor-pointer font-bold text-xs uppercase flex items-center justify-between group active:scale-[0.98] outline-none"
             >
               {/* Floating +1 Elements */}
@@ -163,11 +104,11 @@ export default function Footer() {
                     }`}
                 />
                 <span className="text-neutral-900 dark:text-white">
-                  {hasLiked ? "Vibe Approved!" : "Approve Vibe"}
+                  {hasLiked ? "Vibe Approved!" : approvalState === "saving" ? "Saving…" : approvalState === "failed" ? "Retry approval" : "Approve Vibe"}
                 </span>
               </div>
               <span className="text-neutral-500 dark:text-neutral-400 group-hover:text-neutral-950 dark:group-hover:text-white transition-colors">
-                {likes} LIKES
+                {counts?.likes.toLocaleString() ?? "—"} LIKES
               </span>
             </button>
           </div>

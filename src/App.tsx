@@ -7,6 +7,7 @@ import Contact from './pages/Contact'
 import AboutUs from './pages/AboutUs'
 import Experience from './pages/Experience'
 import Projects from './pages/Projects'
+import { usePortfolioActivity } from './hooks/usePortfolioActivity'
 import Footer from './components/Footer'
 import ProjectDetails from './pages/ProjectDetails'
 import SiteLoader from './components/SiteLoader'
@@ -43,8 +44,15 @@ const PROJECT_METADATA: Record<string, { title: string; description: string }> =
   }
 }
 
+function currentProject() {
+  return window.location.pathname.match(/^\/project\/([^/]+)$/)?.[1]
+    ?? window.location.hash.match(/^#\/project\/([^/]+)$/)?.[1]
+    ?? null
+}
+
 function App() {
-  const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(currentProject)
+  const activity = usePortfolioActivity(activeProjectId)
   const [isSiteLoading, setIsSiteLoading] = useState(true)
 
   // Block body scroll while the entrance loader screen is active
@@ -88,27 +96,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    const handleRouting = () => {
-      const hash = window.location.hash
-      const path = window.location.pathname
-      
-      // 1. Check path-based route (e.g. /project/1)
-      const pathMatch = path.match(/^\/project\/([^\/]+)$/)
-      if (pathMatch) {
-        setActiveProjectId(pathMatch[1])
-        return
-      }
-
-      // 2. Check hash-based route (e.g. #/project/1)
-      const hashMatch = hash.match(/^#\/project\/([^\/]+)$/)
-      if (hashMatch) {
-        setActiveProjectId(hashMatch[1])
-        return
-      }
-
-      // Default back to homepage
-      setActiveProjectId(null)
-    }
+    const handleRouting = () => setActiveProjectId(currentProject())
 
     window.addEventListener('hashchange', handleRouting)
     window.addEventListener('popstate', handleRouting)
@@ -244,7 +232,7 @@ function App() {
               <Projects />
               <Skills />
               <Contact />
-              <Footer />
+              <Footer activity={activity} />
             </>
           )}
         </div>

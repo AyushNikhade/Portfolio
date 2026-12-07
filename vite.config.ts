@@ -7,5 +7,12 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    {
+      name: 'local-portfolio-activity',
+      async configureServer(server) {
+        const { configureActivity } = await import('./server/devActivity')
+        configureActivity(server)
+      },
+    },
   ],
 })
